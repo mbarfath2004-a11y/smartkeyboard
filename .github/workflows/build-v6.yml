@@ -1,0 +1,37 @@
+name: Build v6 test APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Unzip v6 source
+        run: |
+          ZIP=$(ls SmartKeyboard-6*.zip | head -n 1)
+          echo "Using $ZIP"
+          unzip -q "$ZIP" -d v6src
+          ls v6src
+
+      - name: Build APK
+        working-directory: v6src/SmartKeyboard
+        run: gradle --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartKeyboard-v6-APK
+          path: v6src/SmartKeyboard/app/build/outputs/apk/debug/*.apk
