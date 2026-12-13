@@ -7,7 +7,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q SmartKeyboard-Android-v2.zip
+      - name: Unzip latest
+        run: |
+          Z=$(ls SmartKeyboard-Android-v*.zip | sort -V | tail -1)
+          echo "Using $Z"
+          unzip -q "$Z"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
