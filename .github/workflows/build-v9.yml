@@ -25,7 +25,13 @@ jobs:
       - name: Build APK
         working-directory: src/SmartKeyboard
         run: gradle --no-daemon assembleDebug
+      - name: Name APK with version
+        run: |
+          VN=$(grep -oP 'versionName.*\?: "\K[^"]+' src/SmartKeyboard/app/build.gradle.kts)
+          echo "Version is $VN"
+          mkdir -p out
+          cp src/SmartKeyboard/app/build/outputs/apk/debug/app-debug.apk "out/SmartKeyboard-$VN.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartKeyboard-v9-APK
-          path: src/SmartKeyboard/app/build/outputs/apk/debug/*.apk
+          name: SmartKeyboard-APK-latest
+          path: out/*.apk
