@@ -17,21 +17,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Unzip newest source
+      - name: Pick newest source zip
         run: |
-          ZIP=$(ls SmartKeyboard-[0-9]*source.zip | sort -V | tail -n 1)
-          echo "Using $ZIP"
+          ls -la *.zip || true
+          ZIP=$(ls SmartKeyboard-[0-9]*.zip 2>/dev/null | sed -E 's/^SmartKeyboard-([0-9]+(\.[0-9]+)*).*/\1 &/' | sort -V | tail -n 1 | cut -d' ' -f2-)
+          echo "Using: $ZIP"
+          [ -n "$ZIP" ] || { echo "No source zip found"; exit 1; }
           unzip -q "$ZIP" -d src
+      - name: Add Bangla words (optional)
+        run: |
+          mkdir -p src/SmartKeyboard/app/src/main/assets
+          if [ -f bn_words.txt ]; then cp bn_words.txt src/SmartKeyboard/app/src/main/assets/; fi
       - name: Build APK
         working-directory: src/SmartKeyboard
         run: gradle --no-daemon assembleDebug
       - name: Name APK with version
+        id: ver
         run: |
           VN=$(grep -oP 'versionName.*\?: "\K[^"]+' src/SmartKeyboard/app/build.gradle.kts)
           echo "Version is $VN"
+          echo "vn=$VN" >> "$GITHUB_OUTPUT"
           mkdir -p out
           cp src/SmartKeyboard/app/build/outputs/apk/debug/app-debug.apk "out/SmartKeyboard-$VN.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartKeyboard-APK-latest
+          name: SmartKeyboard-${{ steps.ver.outputs.vn }}-APK
           path: out/*.apk
