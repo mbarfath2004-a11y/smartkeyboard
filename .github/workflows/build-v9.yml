@@ -1,0 +1,31 @@
+name: Build v9 APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Unzip newest source
+        run: |
+          ZIP=$(ls SmartKeyboard-[0-9]*source.zip | sort -V | tail -n 1)
+          echo "Using $ZIP"
+          unzip -q "$ZIP" -d src
+      - name: Build APK
+        working-directory: src/SmartKeyboard
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartKeyboard-v9-APK
+          path: src/SmartKeyboard/app/build/outputs/apk/debug/*.apk
