@@ -1,0 +1,58 @@
+name: SmartKeyboard 11.2 Kotlin 2.1 Build
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'SmartKeyboard-11.2-Kotlin2.1-fixed-source.zip'
+      - '.github/workflows/smartkeyboard-11-2-kotlin21.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smartkeyboard-11-2-kotlin21
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source and locate Gradle project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="SmartKeyboard-11.2-Kotlin2.1-fixed-source.zip"
+          test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE not found in repository root"; exit 1; }
+          unzip -o "$ZIP_FILE" -d extracted
+          if [ -f extracted/SmartKeyboard/app/build.gradle.kts ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE/extracted/SmartKeyboard"
+          elif [ -f extracted/app/build.gradle.kts ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE/extracted"
+          else
+            echo 'ERROR: app/build.gradle.kts not found in extracted ZIP'; find extracted -maxdepth 4 -type f | head -80; exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found Android project: $PROJECT_DIR"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build debug APK
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+      - name: Rename APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          mkdir -p output
+          cp "$APK" output/SmartKeyboard-11.2-KOTLIN21-DEBUG.apk
+          sha256sum output/SmartKeyboard-11.2-KOTLIN21-DEBUG.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartKeyboard-11.2-KOTLIN21-DEBUG
+          path: output/SmartKeyboard-11.2-KOTLIN21-DEBUG.apk
+          if-no-files-found: error
+          retention-days: 30
