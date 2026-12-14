@@ -1,0 +1,59 @@
+name: SmartKeyboard 11.1 Debug Verify
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'SmartKeyboard-11.1-fixed-source.zip'
+      - '.github/workflows/smartkeyboard-11-1-debug.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smartkeyboard-11-1-debug-verify
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build SmartKeyboard 11.1 Debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract the exact 11.1 source archive
+        run: |
+          test -f SmartKeyboard-11.1-fixed-source.zip
+          unzip -o SmartKeyboard-11.1-fixed-source.zip -d .
+          test -f SmartKeyboard/app/build.gradle.kts
+          grep -q 'versionName.*11.1' SmartKeyboard/app/build.gradle.kts
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK (no release keystore required)
+        working-directory: SmartKeyboard
+        run: |
+          gradle --no-daemon clean assembleDebug
+          mkdir -p verify-output
+          cp app/build/outputs/apk/debug/app-debug.apk verify-output/SmartKeyboard-11.1-DEBUG-VERIFY.apk
+          test -s verify-output/SmartKeyboard-11.1-DEBUG-VERIFY.apk
+
+      - name: Upload uniquely named verification APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartKeyboard-11.1-DEBUG-VERIFY
+          path: SmartKeyboard/verify-output/SmartKeyboard-11.1-DEBUG-VERIFY.apk
+          if-no-files-found: error
+          retention-days: 30
+          
