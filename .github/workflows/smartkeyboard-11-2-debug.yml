@@ -1,0 +1,61 @@
+name: SmartKeyboard 11.2 Debug Verify
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'SmartKeyboard-11.2-source.zip'
+      - '.github/workflows/smartkeyboard-11-2-debug.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smartkeyboard-11-2-debug
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source and locate Gradle project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="$(find . -maxdepth 1 -type f -name 'SmartKeyboard-11.2-source.zip' -print -quit)"
+          test -n "$ZIP_FILE" || { echo 'ERROR: SmartKeyboard-11.2-source.zip not found in repository root'; exit 1; }
+          unzip -o "$ZIP_FILE" -d extracted
+          if [ -f extracted/SmartKeyboard/app/build.gradle.kts ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE/extracted/SmartKeyboard"
+          elif [ -f extracted/app/build.gradle.kts ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE/extracted"
+          else
+            echo 'ERROR: app/build.gradle.kts not found in extracted ZIP';
+            find extracted -maxdepth 4 -type f | head -80
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found Android project: $PROJECT_DIR"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build debug APK
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+      - name: Rename APK for clear identification
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK" || { echo "ERROR: Expected APK not found: $APK"; exit 1; }
+          mkdir -p output
+          cp "$APK" output/SmartKeyboard-11.2-DEBUG-VERIFY.apk
+          sha256sum output/SmartKeyboard-11.2-DEBUG-VERIFY.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartKeyboard-11.2-DEBUG-VERIFY
+          path: output/SmartKeyboard-11.2-DEBUG-VERIFY.apk
+          if-no-files-found: error
+          retention-days: 30
+          
